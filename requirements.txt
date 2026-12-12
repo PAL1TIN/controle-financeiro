@@ -1,1 +1,1 @@
-Django==X.Y.Z
+Django==6.1.4
