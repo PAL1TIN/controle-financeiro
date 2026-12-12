@@ -1,0 +1,48 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1a7f5a">
+  <link rel="manifest" href="{% url 'manifest' %}">
+  <link rel="apple-touch-icon" href="{% static 'core/icons/icon-192.png' %}">
+  <title>Finanças</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px 16px 90px; background: #f4f5f7; color: #222; }
+    main { max-width: 560px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .card small { color: #666; }
+    .card strong { display: block; font-size: 1.6rem; }
+    input, select, button { width: 100%; padding: 12px; font-size: 1rem; margin: 4px 0 12px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 8px; }
+    button { background: #1a7f5a; color: #fff; border: 0; font-weight: 600; }
+    nav { position: fixed; bottom: 0; left: 0; right: 0; max-width: 560px; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); display: flex; background: #fff; border-top: 1px solid #ddd; }
+    nav a { flex: 1; text-align: center; padding: 14px 2px; font-size: .8rem; text-decoration: none; color: #1a7f5a; font-weight: 600; }
+    .negativo { color: #c0392b; }
+    .msg { background: #d4efdf; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+    .msg.error { background: #f5c6cb; }
+  </style>
+</head>
+<body>
+  <main>
+    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+    {% block conteudo %}{% endblock %}
+  </main>
+
+  {% if user.is_authenticated %}
+  <nav>
+    <a href="{% url 'inicio' %}">Início</a>
+    <a href="{% url 'lancar' %}">+ Lançar</a>
+    <a href="{% url 'lancamentos' %}">Lista</a>
+    <a href="{% url 'porquinho' %}">Porquinho</a>
+    <a href="{% url 'cartao' %}">Cartão</a>
+  </nav>
+  {% endif %}
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("{% url 'sw' %}");
+    }
+  </script>
+</body>
+</html>

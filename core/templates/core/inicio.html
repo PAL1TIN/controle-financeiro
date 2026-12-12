@@ -1,0 +1,23 @@
+{% extends "core/base.html" %}
+{% block conteudo %}
+<div class="card">
+  <small>Conta corrente</small>
+  <strong class="{% if saldo_conta < 0 %}negativo{% endif %}">R$ {{ saldo_conta|floatformat:"2g" }}</strong>
+</div>
+<div class="card">
+  <small>Porquinho</small>
+  <strong>R$ {{ saldo_porquinho|floatformat:"2g" }}</strong>
+</div>
+<div class="card">
+  <small>Faturas a pagar</small>
+  <strong>R$ {{ faturas_abertas|floatformat:"2g" }}</strong>
+</div>
+<div class="card">
+  <small>Saldo projetado (conta − faturas)</small>
+  <strong class="{% if saldo_projetado < 0 %}negativo{% endif %}">R$ {{ saldo_projetado|floatformat:"2g" }}</strong>
+</div>
+<form method="post" action="{% url 'logout' %}">
+  {% csrf_token %}
+  <button type="submit">Sair</button>
+</form>
+{% endblock %}

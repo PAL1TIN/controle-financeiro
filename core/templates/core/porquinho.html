@@ -1,0 +1,32 @@
+{% extends "core/base.html" %}
+{% block conteudo %}
+<div class="card">
+  <small>Saldo do porquinho</small>
+  <strong>R$ {{ saldo|floatformat:"2g" }}</strong>
+</div>
+
+<h3>Aplicar ou resgatar</h3>
+<form method="post" action="{% url 'porquinho_movimento' %}">
+  {% csrf_token %}
+  {{ form_mov.as_p }}
+  <button type="submit">Registrar</button>
+</form>
+
+<h3>Atualizar valor líquido</h3>
+<p><small>Informe o saldo líquido que o banco mostra. A diferença vira rendimento (ou imposto).</small></p>
+<form method="post" action="{% url 'porquinho_liquido' %}">
+  {% csrf_token %}
+  {{ form_liquido.as_p }}
+  <button type="submit">Atualizar</button>
+</form>
+
+<h3>Histórico</h3>
+{% for m in movimentos %}
+<div class="card">
+  <strong class="{% if m.valor < 0 %}negativo{% endif %}">R$ {{ m.valor|floatformat:"2g" }}</strong>
+  <small>{{ m.data|date:"d/m/Y" }} · {{ m.get_tipo_display }}</small>
+</div>
+{% empty %}
+<p>Nenhum movimento ainda.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "core/base.html" %}
+{% block conteudo %}
+<h2>Novo lançamento</h2>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Salvar</button>
+</form>
+
+<datalist id="lista-fornecedores">
+  {% for f in fornecedores %}<option value="{{ f.nome }}">{% endfor %}
+</datalist>
+<datalist id="lista-categorias">
+  {% for c in categorias %}<option value="{{ c.nome }}">{% endfor %}
+</datalist>
+{% endblock %}

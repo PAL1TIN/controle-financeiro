@@ -1,0 +1,34 @@
+{% extends "core/base.html" %}
+{% block conteudo %}
+<div class="card">
+  <small>Faturas a pagar</small>
+  <strong>R$ {{ total_abertas|floatformat:"2g" }}</strong>
+</div>
+
+<h3>Atualizar fatura</h3>
+<form method="post" action="{% url 'cartao_fatura' %}">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Salvar fatura</button>
+</form>
+
+<h3>Faturas</h3>
+{% for f in faturas %}
+<div class="card">
+  <small>
+    {{ f.mes|date:"F/Y" }}
+    {% if f.paga %}· paga em {{ f.data_pagamento|date:"d/m/Y" }}{% else %}· em aberto{% endif %}
+  </small>
+  <strong>R$ {{ f.valor|floatformat:"2g" }}</strong>
+  {% if not f.paga %}
+  <form method="post" action="{% url 'cartao_pagar' f.id %}"
+        onsubmit="return confirm('Pagar esta fatura? O valor sai da conta corrente.')">
+    {% csrf_token %}
+    <button type="submit">Pagar fatura</button>
+  </form>
+  {% endif %}
+</div>
+{% empty %}
+<p>Nenhuma fatura cadastrada.</p>
+{% endfor %}
+{% endblock %}
