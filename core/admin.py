@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import Fornecedor, Categoria, Lancamento, MovimentoPorquinho, Fatura
+
+from .models import Categoria, Fatura, Fornecedor, Lancamento, MovimentoPorquinho
 
 
 @admin.register(Fornecedor)
@@ -25,4 +26,4 @@ class MovimentoPorquinhoAdmin(admin.ModelAdmin):
 
 @admin.register(Fatura)
 class FaturaAdmin(admin.ModelAdmin):
-    list_display = ["mes", "valor", "paga", "data_pagamento"]
+    list_display = ["mes", "valor", "vencimento", "paga", "data_pagamento"]

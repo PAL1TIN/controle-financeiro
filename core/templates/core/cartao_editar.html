@@ -1,0 +1,17 @@
+{% extends "core/base.html" %}
+{% block conteudo %}
+<h3>Editar fatura de {{ fatura.mes|date:"F/Y"|lower }}</h3>
+<p><small>
+  {% if fatura.atualizada_em %}Último ajuste do valor em {{ fatura.atualizada_em|date:"d/m/Y" }}.{% else %}Valor ainda não ajustado.{% endif %}
+</small></p>
+
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">Salvar</button>
+</form>
+<a href="{% url 'cartao' %}"
+   style="display:block; text-align:center; padding:12px; border:1px solid #1a7f5a; border-radius:8px; color:#1a7f5a; font-weight:600; text-decoration:none">
+  Cancelar
+</a>
+{% endblock %}

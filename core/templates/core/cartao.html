@@ -5,30 +5,63 @@
   <strong>R$ {{ total_abertas|floatformat:"2g" }}</strong>
 </div>
 
-<h3>Atualizar fatura</h3>
-<form method="post" action="{% url 'cartao_fatura' %}">
+<h3>Lançar ou atualizar fatura</h3>
+<p><small>Se já existir fatura do mês escolhido, o valor (e o vencimento, se você mudar) é atualizado.</small></p>
+<form method="post" action="{% url 'cartao_fatura' %}" id="form-fatura" data-dia="{{ dia_padrao }}">
   {% csrf_token %}
   {{ form.as_p }}
+  <p><small>Se você não mexer no vencimento, ele fica no dia {{ dia_padrao }} do mês seguinte ao da fatura.</small></p>
   <button type="submit">Salvar fatura</button>
 </form>
 
 <h3>Faturas</h3>
 {% for f in faturas %}
 <div class="card">
-  <small>
-    {{ f.mes|date:"F/Y" }}
-    {% if f.paga %}· paga em {{ f.data_pagamento|date:"d/m/Y" }}{% else %}· em aberto{% endif %}
-  </small>
+  <small>Fatura de {{ f.mes|date:"F/Y"|lower }}</small>
   <strong>R$ {{ f.valor|floatformat:"2g" }}</strong>
-  {% if not f.paga %}
-  <form method="post" action="{% url 'cartao_pagar' f.id %}"
-        onsubmit="return confirm('Pagar esta fatura? O valor sai da conta corrente.')">
-    {% csrf_token %}
-    <button type="submit">Pagar fatura</button>
-  </form>
+  {% if f.paga %}
+    <small>Paga em {{ f.data_pagamento|date:"d/m/Y" }}</small>
+  {% else %}
+    <small style="display:block; margin-top:6px">
+      Vencimento: <b>{{ f.vencimento_efetivo|date:"d/m/Y" }}</b> ·
+      <span class="{% if f.atrasada %}negativo{% endif %}">{{ f.texto_vencimento }}</span>
+    </small>
+    {% if f.atualizada_em %}
+      <small style="display:block">Valor atualizado em {{ f.atualizada_em|date:"d/m/Y" }}</small>
+    {% endif %}
+    <a href="{% url 'cartao_editar' f.id %}"
+       style="display:block; text-align:center; margin:12px 0 4px; padding:12px; border:1px solid #1a7f5a; border-radius:8px; color:#1a7f5a; font-weight:600; text-decoration:none">
+      Editar valor ou vencimento
+    </a>
+    <form method="post" action="{% url 'cartao_pagar' f.id %}"
+          onsubmit="return confirm('Pagar esta fatura? O valor sai da conta corrente.')">
+      {% csrf_token %}
+      <button type="submit" style="margin-bottom:0">Pagar fatura</button>
+    </form>
   {% endif %}
 </div>
 {% empty %}
 <p>Nenhuma fatura cadastrada.</p>
 {% endfor %}
+
+<script>
+  // Ao trocar o mês da fatura, o vencimento acompanha (dia 10 do mês seguinte),
+  // a não ser que você já tenha mexido nele.
+  (function () {
+    var form = document.getElementById("form-fatura");
+    var dia = parseInt(form.dataset.dia, 10) || 10;
+    var mes = document.getElementById("id_mes");
+    var venc = document.getElementById("id_vencimento");
+    var alteradoAMao = false;
+    venc.addEventListener("input", function () { alteradoAMao = true; });
+    mes.addEventListener("change", function () {
+      if (alteradoAMao || !mes.value) { return; }
+      var partes = mes.value.split("-");
+      var ano = parseInt(partes[0], 10);
+      var m = parseInt(partes[1], 10);
+      if (m === 12) { ano += 1; m = 1; } else { m += 1; }
+      venc.value = ano + "-" + String(m).padStart(2, "0") + "-" + String(dia).padStart(2, "0");
+    });
+  })();
+</script>
 {% endblock %}

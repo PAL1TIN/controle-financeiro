@@ -8,14 +8,37 @@
   <small>Porquinho</small>
   <strong>R$ {{ saldo_porquinho|floatformat:"2g" }}</strong>
 </div>
+
 <div class="card">
-  <small>Faturas a pagar</small>
-  <strong>R$ {{ faturas_abertas|floatformat:"2g" }}</strong>
+  {% if fatura_destaque %}
+    <small>Cartão · fatura de {{ fatura_destaque.mes|date:"F"|lower }}</small>
+    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px">
+      <strong>R$ {{ fatura_destaque.valor|floatformat:"2g" }}</strong>
+      {% if fatura_destaque.atualizada_em %}
+        <small>atualizado em {{ fatura_destaque.atualizada_em|date:"d/m" }}</small>
+      {% endif %}
+    </div>
+    <small style="display:block; margin-top:6px">
+      Vencimento: <b>{{ fatura_destaque.vencimento_efetivo|date:"d/m/Y" }}</b> ·
+      <span class="{% if fatura_destaque.atrasada %}negativo{% endif %}">{{ fatura_destaque.texto_vencimento }}</span>
+    </small>
+    {% if qtd_faturas_abertas > 1 %}
+      <small style="display:block; margin-top:6px">
+        + {{ qtd_faturas_abertas|add:"-1" }} outra(s) em aberto · total a pagar R$&nbsp;{{ faturas_abertas|floatformat:"2g" }}
+      </small>
+    {% endif %}
+  {% else %}
+    <small>Cartão</small>
+    <strong>Sem fatura em aberto</strong>
+    <small>Vá em Cartão para lançar a fatura do mês.</small>
+  {% endif %}
 </div>
+
 <div class="card">
   <small>Saldo projetado (conta − faturas)</small>
   <strong class="{% if saldo_projetado < 0 %}negativo{% endif %}">R$ {{ saldo_projetado|floatformat:"2g" }}</strong>
 </div>
+
 <form method="post" action="{% url 'logout' %}">
   {% csrf_token %}
   <button type="submit">Sair</button>

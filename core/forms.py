@@ -4,7 +4,7 @@ from django import forms
 from django.utils import timezone
 
 from . import services
-from .models import Lancamento
+from .models import Lancamento, vencimento_padrao
 
 
 class LancamentoForm(forms.Form):
@@ -32,6 +32,13 @@ class LancamentoForm(forms.Form):
     )
     observacao = forms.CharField(max_length=200, required=False)
 
+    def clean(self):
+        dados = super().clean()
+        tipo, valor = dados.get("tipo"), dados.get("valor")
+        if tipo == Lancamento.SAIDA and valor is not None and valor > services.saldo_conta():
+            raise forms.ValidationError("Saldo insuficiente na conta corrente para esta saída.")
+        return dados
+
     def salvar(self):
         d = self.cleaned_data
         return Lancamento.objects.create(
@@ -42,12 +49,8 @@ class LancamentoForm(forms.Form):
             categoria=services.obter_ou_criar_categoria(d["categoria"]),
             observacao=d["observacao"],
         )
-    def clean(self):
-        dados = super().clean()
-        tipo, valor = dados.get("tipo"), dados.get("valor")
-        if tipo == Lancamento.SAIDA and valor is not None and valor > services.saldo_conta():
-            raise forms.ValidationError("Saldo insuficiente na conta corrente para esta saída.")
-        return dados
+
+
 def _campo_valor(**extra):
     return forms.DecimalField(
         max_digits=12,
@@ -76,6 +79,13 @@ class AtualizarLiquidoForm(forms.Form):
     novo_saldo = _campo_valor(min_value=Decimal("0"), label="Saldo líquido atual")
 
 
+# ---------- cartão ----------
+
+def _vencimento_inicial():
+    """Dia 10 do mês seguinte ao mês atual (o mês da fatura que aparece preenchido)."""
+    return vencimento_padrao(timezone.localdate().replace(day=1))
+
+
 class FaturaForm(forms.Form):
     mes = forms.DateField(
         label="Mês da fatura",
@@ -84,3 +94,17 @@ class FaturaForm(forms.Form):
         widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
     )
     valor = _campo_valor(min_value=Decimal("0"), label="Valor da fatura")
+    vencimento = forms.DateField(
+        label="Vencimento",
+        required=False,  # em branco = dia 10 do mês seguinte
+        initial=_vencimento_inicial,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+
+
+class FaturaEdicaoForm(forms.Form):
+    valor = _campo_valor(min_value=Decimal("0"), label="Valor da fatura")
+    vencimento = forms.DateField(
+        label="Vencimento",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )

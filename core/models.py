@@ -1,4 +1,16 @@
+from datetime import date
+
 from django.db import models
+from django.utils import timezone
+
+DIA_VENCIMENTO_PADRAO = 10
+
+
+def vencimento_padrao(mes):
+    """Dia 10 do mês seguinte ao mês da fatura."""
+    if mes.month == 12:
+        return date(mes.year + 1, 1, DIA_VENCIMENTO_PADRAO)
+    return date(mes.year, mes.month + 1, DIA_VENCIMENTO_PADRAO)
 
 
 class Fornecedor(models.Model):
@@ -56,6 +68,32 @@ class Fatura(models.Model):
     valor = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     paga = models.BooleanField(default=False)
     data_pagamento = models.DateField(null=True, blank=True)
+    vencimento = models.DateField(null=True, blank=True)
+    atualizada_em = models.DateField(null=True, blank=True)  # última vez que o valor foi mexido
 
     class Meta:
         ordering = ["-mes"]
+
+    @property
+    def vencimento_efetivo(self):
+        """Vencimento salvo ou, em faturas antigas sem data, o padrão (dia 10 do mês seguinte)."""
+        return self.vencimento or vencimento_padrao(self.mes)
+
+    @property
+    def dias_para_vencer(self):
+        return (self.vencimento_efetivo - timezone.localdate()).days
+
+    @property
+    def atrasada(self):
+        return not self.paga and self.dias_para_vencer < 0
+
+    @property
+    def texto_vencimento(self):
+        d = self.dias_para_vencer
+        if d > 1:
+            return f"vence em {d} dias"
+        if d == 1:
+            return "vence amanhã"
+        if d == 0:
+            return "vence hoje"
+        return f"venceu há {-d} dia" + ("" if d == -1 else "s")

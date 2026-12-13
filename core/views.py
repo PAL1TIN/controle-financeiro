@@ -1,13 +1,25 @@
 from django.contrib import messages
 from django.db.models import Sum
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-
-from . import services
 from django.views.decorators.http import require_POST
 
-from .forms import AtualizarLiquidoForm, FaturaForm, LancamentoForm, MovimentoPorquinhoForm
-from .models import Categoria, Fatura, Fornecedor, Lancamento, MovimentoPorquinho
+from . import services
+from .forms import (
+    AtualizarLiquidoForm,
+    FaturaEdicaoForm,
+    FaturaForm,
+    LancamentoForm,
+    MovimentoPorquinhoForm,
+)
+from .models import (
+    DIA_VENCIMENTO_PADRAO,
+    Categoria,
+    Fatura,
+    Fornecedor,
+    Lancamento,
+    MovimentoPorquinho,
+)
 
 
 def inicio(request):
@@ -16,6 +28,9 @@ def inicio(request):
         "saldo_porquinho": services.saldo_porquinho(),
         "faturas_abertas": services.total_faturas_abertas(),
         "saldo_projetado": services.saldo_projetado(),
+        # cartão: a fatura aberta que vence primeiro
+        "fatura_destaque": services.proxima_fatura_aberta(),
+        "qtd_faturas_abertas": Fatura.objects.filter(paga=False).count(),
     }
     return render(request, "core/inicio.html", contexto)
 
@@ -51,6 +66,7 @@ def lancamentos(request):
         "saidas": total(Lancamento.SAIDA),
     }
     return render(request, "core/lancamentos.html", contexto)
+
 
 def porquinho(request):
     contexto = {
@@ -88,11 +104,14 @@ def porquinho_liquido(request):
     return redirect("porquinho")
 
 
+# ---------- cartão ----------
+
 def cartao(request):
     contexto = {
         "total_abertas": services.total_faturas_abertas(),
         "faturas": Fatura.objects.all()[:12],
         "form": FaturaForm(),
+        "dia_padrao": DIA_VENCIMENTO_PADRAO,
     }
     return render(request, "core/cartao.html", contexto)
 
@@ -101,14 +120,40 @@ def cartao(request):
 def cartao_fatura(request):
     form = FaturaForm(request.POST)
     if form.is_valid():
+        d = form.cleaned_data
         try:
-            services.definir_fatura(form.cleaned_data["mes"], form.cleaned_data["valor"])
+            services.definir_fatura(d["mes"], d["valor"], d["vencimento"])
             messages.success(request, "Fatura salva!")
         except ValueError as erro:
             messages.error(request, str(erro))
     else:
         messages.error(request, "Confira os campos do formulário.")
     return redirect("cartao")
+
+
+def cartao_editar(request, fatura_id):
+    fatura = get_object_or_404(Fatura, pk=fatura_id)
+    if fatura.paga:
+        messages.error(request, "Esta fatura já foi paga e não pode ser alterada.")
+        return redirect("cartao")
+    if request.method == "POST":
+        form = FaturaEdicaoForm(request.POST)
+        if form.is_valid():
+            d = form.cleaned_data
+            try:
+                services.atualizar_fatura(fatura.id, d["valor"], d["vencimento"])
+                messages.success(request, "Fatura atualizada!")
+                return redirect("cartao")
+            except ValueError as erro:
+                messages.error(request, str(erro))
+    else:
+        form = FaturaEdicaoForm(
+            initial={
+                "valor": f"{fatura.valor:.2f}".replace(".", ","),  # ex.: 1234,50
+                "vencimento": fatura.vencimento_efetivo,
+            }
+        )
+    return render(request, "core/cartao_editar.html", {"form": form, "fatura": fatura})
 
 
 @require_POST
