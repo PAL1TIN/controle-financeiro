@@ -1,19 +1,103 @@
 {% extends "core/base.html" %}
 {% block conteudo %}
-<div class="card">
-  <small>Conta corrente</small>
-  <strong class="{% if saldo_conta < 0 %}negativo{% endif %}">R$ {{ saldo_conta|floatformat:"2g" }}</strong>
+<style>
+  .ls-titulo { margin: 4px 0 12px; font-size: 1.4rem; }
+  .ls-mes { display: flex; align-items: center; justify-content: space-between; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); margin-bottom: 8px; }
+  .ls-mes a.ls-seta { padding: 10px 20px; font-size: 1.6rem; text-decoration: none; color: #1a7f5a; font-weight: 700; }
+  .ls-mes .ls-nome { font-weight: 600; }
+  .ls-mes .ls-nome::first-letter { text-transform: uppercase; }
+  .ls-atalhos { display: flex; gap: 16px; justify-content: center; margin-bottom: 12px; font-size: .9rem; }
+  .ls-atalhos a { color: #1a7f5a; }
+  .ls-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .ls-box { background: #fff; border-radius: 12px; padding: 10px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.1); text-align: center; min-width: 0; }
+  .ls-box span { display: block; font-size: .75rem; color: #666; }
+  .ls-box b { display: block; font-size: .95rem; margin-top: 2px; overflow-wrap: anywhere; }
+  .ls-ent { color: #1a7f5a; }
+  .ls-sai { color: #c0392b; }
+  .ls-sec { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; }
+  .ls-sec h2 { margin: 0; font-size: 1.1rem; }
+  .ls-chip { font-size: .85rem; background: #fff; border-radius: 99px; padding: 6px 12px; text-decoration: none; color: #c0392b; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .ls-cat { display: block; padding: 10px 8px; margin: 0 -8px; border-radius: 8px; text-decoration: none; color: inherit; }
+  .ls-cat.sel { background: #e6f4ee; }
+  .ls-cat + .ls-cat { border-top: 1px solid #eee; }
+  .ls-cat-topo { display: flex; justify-content: space-between; gap: 8px; }
+  .ls-barra { height: 6px; background: #e8eaed; border-radius: 3px; margin: 6px 0 4px; overflow: hidden; }
+  .ls-barra i { display: block; height: 100%; background: #1a7f5a; }
+  .ls-cat small { color: #666; font-size: .75rem; }
+  .ls-dia { margin: 14px 4px 6px; font-size: .85rem; color: #666; font-weight: 600; }
+  .ls-dia::first-letter { text-transform: uppercase; }
+  .ls-linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; }
+  .ls-linha + .ls-linha { border-top: 1px solid #eee; }
+  .ls-linha .ls-t { font-weight: 600; }
+  .ls-linha .ls-s { font-size: .8rem; color: #666; }
+  .ls-linha b { white-space: nowrap; }
+  .ls-vazio { color: #666; text-align: center; margin: 8px 0; }
+  .ls-lista { padding-top: 6px; padding-bottom: 6px; }
+</style>
+
+<h1 class="ls-titulo">Lançamentos</h1>
+
+{% if todos %}
+  <div class="ls-mes"><span class="ls-nome" style="padding:14px 20px">Todos os períodos</span></div>
+  <div class="ls-atalhos"><a href="{% url 'lancamentos' %}">Voltar ao mês atual</a></div>
+{% else %}
+  <div class="ls-mes">
+    <a class="ls-seta" href="?mes={{ mes_anterior }}" aria-label="Mês anterior">‹</a>
+    <span class="ls-nome">{{ mes_ref|date:"F \d\e Y"|lower }}</span>
+    <a class="ls-seta" href="?mes={{ mes_seguinte }}" aria-label="Próximo mês">›</a>
+  </div>
+  <div class="ls-atalhos">
+    {% if not eh_mes_atual %}<a href="{% url 'lancamentos' %}">Mês atual</a>{% endif %}
+    <a href="?mes=todos">Ver todos os meses</a>
+  </div>
+{% endif %}
+
+<div class="ls-resumo">
+  <div class="ls-box"><span>Entradas</span><b class="ls-ent">R$ {{ entradas|floatformat:"2g" }}</b></div>
+  <div class="ls-box"><span>Saídas</span><b class="ls-sai">R$ {{ saidas|floatformat:"2g" }}</b></div>
+  <div class="ls-box"><span>Resultado</span><b class="{% if resultado < 0 %}ls-sai{% else %}ls-ent{% endif %}">R$ {{ resultado|floatformat:"2g" }}</b></div>
 </div>
+
+<div class="ls-sec"><h2>Gastos por categoria</h2></div>
 <div class="card">
-  <small>Porquinho</small>
-  <strong>R$ {{ saldo_porquinho|floatformat:"2g" }}</strong>
+  {% for c in categorias %}
+    <a class="ls-cat {% if categoria_sel and categoria_sel.id == c.id %}sel{% endif %}" href="?mes={{ mes_param }}&amp;categoria={{ c.id }}">
+      <div class="ls-cat-topo"><span>{{ c.nome }}</span><b>R$ {{ c.total|floatformat:"2g" }}</b></div>
+      <div class="ls-barra"><i style="width: {{ c.pct }}%"></i></div>
+      <small>{{ c.pct }}% dos gastos · toque para ver os lançamentos</small>
+    </a>
+  {% empty %}
+    <p class="ls-vazio">Nenhum gasto neste período.</p>
+  {% endfor %}
 </div>
-<div class="card">
-  <small>Faturas a pagar</small>
-  <strong>R$ {{ faturas_abertas|floatformat:"2g" }}</strong>
+
+<div class="ls-sec">
+  <h2>{% if categoria_sel %}Lançamentos · {{ categoria_sel.nome }}{% else %}Lançamentos{% endif %}</h2>
+  {% if categoria_sel %}<a class="ls-chip" href="?mes={{ mes_param }}">✕ limpar filtro</a>{% endif %}
 </div>
-<div class="card">
-  <small>Saldo projetado (conta − faturas)</small>
-  <strong class="{% if saldo_projetado < 0 %}negativo{% endif %}">R$ {{ saldo_projetado|floatformat:"2g" }}</strong>
-</div>
+
+{% for g in grupos %}
+  <div class="ls-dia">{% if g.rotulo %}{{ g.rotulo }} · {% endif %}{{ g.data|date:"l, j \d\e F"|lower }}</div>
+  <div class="card ls-lista">
+    {% for l in g.itens %}
+      <div class="ls-linha">
+        <div>
+          <div class="ls-t">{{ l.fornecedor }}</div>
+          <div class="ls-s">{{ l.categoria }}{% if l.observacao %} · {{ l.observacao }}{% endif %}</div>
+        </div>
+        <b class="{% if l.tipo == 'S' %}ls-sai{% else %}ls-ent{% endif %}">{% if l.tipo == 'S' %}−{% else %}+{% endif %}R$ {{ l.valor|floatformat:"2g" }}</b>
+      </div>
+    {% endfor %}
+  </div>
+{% empty %}
+  <div class="card">
+    <p class="ls-vazio">
+      {% if todos %}Nenhum lançamento cadastrado.{% else %}Nenhum lançamento em {{ mes_ref|date:"F \d\e Y"|lower }}.<br><a href="?mes=todos">Ver todos os meses</a>{% endif %}
+    </p>
+  </div>
+{% endfor %}
+
+{% if cortado %}
+  <p class="ls-vazio">Mostrando os {{ limite }} mais recentes de {{ total_itens }}. Navegue por mês para ver os demais.</p>
+{% endif %}
 {% endblock %}

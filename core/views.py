@@ -1,3 +1,6 @@
+from datetime import date, timedelta
+from itertools import groupby
+
 from django.contrib import messages
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
@@ -52,19 +55,96 @@ def lancar(request):
     return render(request, "core/lancar.html", contexto)
 
 
+def _soma(queryset):
+    return queryset.aggregate(t=Sum("valor"))["t"] or 0
+
+
+def _mes_deslocado(mes_ref, delta):
+    total = mes_ref.year * 12 + (mes_ref.month - 1) + delta
+    return date(total // 12, total % 12 + 1, 1)
+
+
+def _rotulo_dia(dia, hoje):
+    if dia == hoje:
+        return "Hoje"
+    if dia == hoje - timedelta(days=1):
+        return "Ontem"
+    return ""
+
+
 def lancamentos(request):
-    mes_valor = request.GET.get("mes") or timezone.localdate().strftime("%Y-%m")
-    ano, mes = map(int, mes_valor.split("-"))
-    itens = Lancamento.objects.filter(data__year=ano, data__month=mes).select_related(
-        "fornecedor", "categoria"
+    hoje = timezone.localdate()
+    bruto = request.GET.get("mes") or hoje.strftime("%Y-%m")
+    todos = bruto == "todos"
+
+    base = Lancamento.objects.all()
+    contexto = {"todos": todos}
+    if todos:
+        mes_param = "todos"
+    else:
+        try:
+            ano, mes = map(int, bruto.split("-"))
+            mes_ref = date(ano, mes, 1)
+        except (ValueError, TypeError):
+            mes_ref = hoje.replace(day=1)
+        mes_param = mes_ref.strftime("%Y-%m")
+        base = base.filter(data__year=mes_ref.year, data__month=mes_ref.month)
+        contexto.update(
+            mes_ref=mes_ref,
+            mes_anterior=_mes_deslocado(mes_ref, -1).strftime("%Y-%m"),
+            mes_seguinte=_mes_deslocado(mes_ref, 1).strftime("%Y-%m"),
+            eh_mes_atual=mes_ref == hoje.replace(day=1),
+        )
+
+    # parte 1: gastos por categoria (só saídas)
+    entradas = _soma(base.filter(tipo=Lancamento.ENTRADA))
+    saidas = _soma(base.filter(tipo=Lancamento.SAIDA))
+    gastos = (
+        base.filter(tipo=Lancamento.SAIDA)
+        .values("categoria_id", "categoria__nome")
+        .annotate(total=Sum("valor"))
+        .order_by("-total", "categoria__nome")
     )
-    total = lambda tipo: itens.filter(tipo=tipo).aggregate(t=Sum("valor"))["t"] or 0
-    contexto = {
-        "itens": itens,
-        "mes_valor": mes_valor,
-        "entradas": total(Lancamento.ENTRADA),
-        "saidas": total(Lancamento.SAIDA),
-    }
+    categorias = [
+        {
+            "id": g["categoria_id"],
+            "nome": g["categoria__nome"],
+            "total": g["total"],
+            "pct": int(g["total"] * 100 / saidas) if saidas else 0,
+        }
+        for g in gastos
+    ]
+
+    # filtro opcional por categoria (clique na categoria)
+    categoria_sel = None
+    cat_id = request.GET.get("categoria", "")
+    itens = base.select_related("fornecedor", "categoria")
+    if cat_id.isdigit():
+        categoria_sel = Categoria.objects.filter(pk=int(cat_id)).first()
+        if categoria_sel:
+            itens = itens.filter(categoria=categoria_sel)
+
+    # parte 2: lançamentos do mais recente para o mais antigo, agrupados por dia
+    limite = 300
+    total_itens = itens.count()
+    lista = list(itens[:limite]) if todos else list(itens)
+    grupos = [
+        {"data": dia, "rotulo": _rotulo_dia(dia, hoje), "itens": list(grupo)}
+        for dia, grupo in groupby(lista, key=lambda l: l.data)
+    ]
+
+    contexto.update(
+        mes_param=mes_param,
+        entradas=entradas,
+        saidas=saidas,
+        resultado=entradas - saidas,
+        categorias=categorias,
+        categoria_sel=categoria_sel,
+        grupos=grupos,
+        total_itens=total_itens,
+        cortado=todos and total_itens > limite,
+        limite=limite,
+    )
     return render(request, "core/lancamentos.html", contexto)
 
 
